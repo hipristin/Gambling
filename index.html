@@ -59,6 +59,9 @@ input,select{font:inherit;background:#120a2b;color:var(--txt);border:1px solid v
     <div class="mut" style="margin-top:8px">Batas pendaftaran</div><input id="m_dl" type="datetime-local">
     <div class="row" style="margin-top:10px"><button id="m_open">Buka pendaftaran</button><button id="m_close" class="alt">Tutup</button></div>
     <div class="row" style="margin-top:8px"><button id="m_start">▶ Mulai permainan</button><button id="m_next">＋ Tambah round</button></div>
+    <div class="row" style="margin-top:8px"><button id="m_reset" class="alt">🔄 Reset permainan (peserta tetap)</button></div>
+    <div id="m_play" class="mut" style="margin-top:8px"></div>
+    <details style="margin-top:10px"><summary class="mut" style="cursor:pointer">🔑 Kode peserta</summary><div class="lb" id="codes"></div></details>
   </div>
   <div class="card" id="act"></div>
   <div class="card"><h2>📺 Arena Live</h2><div id="arena"></div></div>
@@ -104,6 +107,7 @@ setInterval(()=>{if(S)timers()},500);
 
 $('#m_open').onclick=()=>act('setup',{startMoney:$('#m_money').value,mode:$('#m_mode').value,open:true,deadline:$('#m_dl').value?new Date($('#m_dl').value).getTime():null});
 $('#m_close').onclick=()=>act('setup',{startMoney:$('#m_money').value,mode:$('#m_mode').value,open:false});
+$('#m_reset').onclick=()=>{if(confirm('Reset permainan? Saldo kembali ke modal awal, peserta tetap terdaftar.'))act('reset')};
 $('#m_start').onclick=()=>act('start');$('#m_next').onclick=()=>act('nextround');
 $('#cs').onclick=()=>{const t=$('#ct').value;if(t){$('#ct').value='';act('chat',{text:t})}};
 $('#ct').onkeydown=e=>{if(e.key==='Enter')$('#cs').click()};
@@ -119,6 +123,10 @@ function render(){
   const m=S.mine;
   $('#mod').classList.toggle('hide',!m.mod);
   if(m.mod&&!modInit){modInit=true;$('#m_money').value=S.startMoney;$('#m_mode').value=S.mode}
+  if(m.mod){
+    $('#m_play').textContent=S.phase==='lobby'?'Jika jumlah peserta ganjil, kamu otomatis ikut bermain.':m.playing?'👑 Kamu ikut bermain (peserta ganjil). Panel suit/taruhan ada di bawah.':'Kamu tidak ikut bermain (peserta genap).';
+    $('#codes').innerHTML=S.players.filter(p=>!p.mod).map(p=>`<div><span>${nm(p.id)}</span><b>${esc(p.code||'')}</b></div>`).join('')||'<span class="mut">Belum ada peserta.</span>';
+  }
   $('#m_money').disabled=S.phase!=='lobby';
   $('#m_start').disabled=S.phase!=='lobby';$('#m_next').disabled=S.phase!=='playing'||S.active;
 
