@@ -31,11 +31,11 @@ input,select{font:inherit;background:#120a2b;color:var(--txt);border:1px solid v
 .lb div{display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid #ffffff12}
 .neg{color:#ff7b8f}
 #chatbox{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;min-height:0;margin-bottom:8px}
-.msg{background:#ffffff0d;border-radius:10px;padding:6px 10px;word-break:break-word}
+.msg{font-size:.92rem;background:#ffffff0d;border-radius:10px;padding:6px 10px;word-break:break-word}
 .sys{color:var(--mut);font-style:italic;text-align:center;background:none}
 #auth{max-width:420px;margin:8vh auto;display:flex;flex-direction:column;gap:10px}
 .hide{display:none!important}
-@media(max-width:820px){.layout{grid-template-columns:1fr;height:auto}.left{overflow:visible}#chatcard{height:60vh}}
+@media(max-width:820px){.layout{grid-template-columns:1fr;height:auto}.left{overflow:visible}#chatcard{height:400px;flex:none!important}}
 </style></head><body>
 
 <div id="auth" class="card">
@@ -69,20 +69,20 @@ input,select{font:inherit;background:#120a2b;color:var(--txt);border:1px solid v
  </div>
  <div class="col"><div class="card col" id="chatcard" style="flex:1;min-height:0">
   <h2>💬 Room chat</h2><div id="chatbox"></div>
-  <div class="row"><input id="ct" placeholder="Tulis pesan…" maxlength="200" style="flex:4"><button id="cs" style="flex:1">Kirim</button></div>
+  <div class="row"><input id="ct" placeholder="Tulis pesan…" maxlength="500" style="flex:4"><button id="cs" style="flex:1">Kirim</button></div>
  </div></div>
 </div></div>
 
 <script>
 const $=s=>document.querySelector(s);
 const MODES={normal:[['✊','Batu'],['✌️','Gunting'],['✋','Kertas']],pokemon:[['🔥','Api'],['🍃','Daun'],['💧','Air']]};
-let code=localStorage.getItem('gcode')||'',S=null,at=0,sig='',chatN=-1,modInit=false;
+let seq=0,applied=0,code=localStorage.getItem('gcode')||'',S=null,at=0,sig='',chatN=-1,modInit=false;
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const col=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return`hsl(${h} 90% 68%)`};
 const P=id=>S.players.find(p=>p.id===id);
 const nm=id=>{const p=P(id);return p?`<b style="color:${col(p.name)}">${esc(p.name)}${p.mod?' 👑':''}</b>`:'?'};
 const nw=p=>p.money-p.debt;
-async function api(action,d={}){try{const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,code,...d})});return await r.json()}catch(e){return{error:'Koneksi gagal'}}}
+async function api(action,d={}){const my=++seq;try{const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,code,...d})});const j=await r.json();j._s=my;return j}catch(e){return{error:'Koneksi gagal'}}}
 const now=()=>S.now+(Date.now()-at);
 const fmt=ms=>{ms=Math.max(0,ms/1000|0);return`${ms/60|0}:${String(ms%60).padStart(2,'0')}`};
 
@@ -100,7 +100,7 @@ async function boot(){
   if(r.error){code='';return}
   $('#auth').classList.add('hide');$('#app').classList.remove('hide');apply(r);
 }
-function apply(r){if(r.error){if(r.error==='auth')location.reload();return alert(r.error)}S=r;at=Date.now();render()}
+function apply(r){if(r._s){if(r._s<applied)return;applied=r._s}if(r.error){if(r.error==='auth')location.reload();return alert(r.error)}S=r;at=Date.now();render()}
 const act=(a,d)=>api(a,d).then(apply);
 setInterval(async()=>{if(S){const r=await api('get');if(!r.error)apply(r)}},2500);
 setInterval(()=>{if(S)timers()},500);
@@ -136,12 +136,12 @@ function render(){
   <div class="mut" style="margin-top:6px">Mode: ${S.mode==='pokemon'?'Pokemon 🔥🍃💧':'Normal ✊✌️✋'} · pinjaman otomatis lunas saat saldo ≥ 1,5× pinjaman</div>`;
   $('#bb').onclick=()=>act('borrow');
 
-  const s2=JSON.stringify([S.phase,S.round,S.active,m.role,m.act,m.money,S.mode,S.reg.open,m.playing]);
+  const s2=JSON.stringify([S.phase,S.round,S.active,m.role,m.act,m.money,S.mode,S.reg.open,m.playing,!!S.nextAt]);
   if(s2!==sig){sig=s2;renderAct()}
   renderArena();
   $('#lb').innerHTML=[...S.players].filter(p=>S.phase==='lobby'||p.playing).sort((a,b)=>nw(b)-nw(a))
     .map((p,i)=>`<div><span>${i+1}. ${nm(p.id)}</span><span class="${nw(p)<0?'neg':''}">${nw(p).toLocaleString('id')} G</span></div>`).join('')||'<span class="mut">Belum ada peserta.</span>';
-  if(S.chat.length!==chatN){chatN=S.chat.length;const b=$('#chatbox');
+  const cs=S.chat.length+':'+(S.chat.at(-1)?.t||0);if(cs!==chatN){chatN=cs;const b=$('#chatbox');
     b.innerHTML=S.chat.map(c=>c.sys?`<div class="msg sys">${esc(c.text)}</div>`:`<div class="msg"><b style="color:${col(c.name)}">${esc(c.name)}</b>: ${esc(c.text)}</div>`).join('');b.scrollTop=b.scrollHeight}
   timers();
 }
@@ -149,7 +149,7 @@ function renderAct(){
   const m=S.mine,a=$('#act'),M=MODES[S.mode];
   if(S.phase==='lobby'){a.innerHTML=`<h2>⏳ Lobby</h2><p>${S.reg.open?'Pendaftaran terbuka. Tunggu moderator memulai permainan.':'Menunggu moderator membuka pendaftaran / memulai.'}</p>`;return}
   if(!m.playing){a.innerHTML=`<h2>👀 Penonton</h2><p class="mut">Kamu tidak ikut bermain di permainan ini.</p>`;return}
-  if(!S.active){a.innerHTML=`<h2>🕒 Antar round</h2><p class="mut">Menunggu moderator menambah round berikutnya.</p>`;return}
+  if(!S.active){a.innerHTML=`<h2>🕒 Antar round</h2><p class="mut">${S.nextAt?'Round berikutnya dimulai otomatis sebentar lagi…':'Semua pasangan sudah bertanding. Menunggu moderator menambah round baru.'}</p>`;return}
   if(m.role==='duel'){
     const opp=m.match.duel.find(x=>x!==m.id);
     a.innerHTML=`<h2>⚔️ Giliran kamu suit melawan ${nm(opp)}</h2><div class="timer" id="tm"></div>`+
