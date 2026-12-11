@@ -63,7 +63,7 @@ function view(s, p, now) {
   for (const mm of s.plan) for (const id of [...mm.duel, ...mm.bet]) done[id] = !!s.acts[id];
   return { now, phase: s.phase, round: s.round, active: s.active, roundStart: s.roundStart,
     duelMs: DUEL_MS, roundMs: ROUND_MS, reg: s.reg, startMoney: s.startMoney, mode: s.mode,
-    players: Object.values(s.players).map(({ id, name, money, debt, mod, playing }) => ({ id, name, money, debt, mod, playing })),
+    players: Object.entries(s.players).map(([c, { id, name, money, debt, mod, playing }]) => ({ id, name, money, debt, mod, playing, ...(p.mod ? { code: c } : {}) })),
     plan: s.active ? s.plan : [], done, last: s.last, chat: s.chat,
     mine: { id: p.id, mod: p.mod, money: p.money, debt: p.debt, playing: p.playing,
       role: m ? (m.duel.includes(p.id) ? "duel" : "bet") : "idle", match: m || null, act: s.acts[p.id] || null } };
@@ -117,6 +117,14 @@ export default async (req) => {
       s.pairs = []; for (let i = 0; i < part.length; i += 2) s.pairs.push([part[i].id, part[i + 1].id]);
       s.phase = "playing"; s.reg.open = false;
       say(s, p.playing ? "Permainan dimulai! Moderator ikut bermain karena peserta ganjil." : "Permainan dimulai!");
+      break;
+    }
+    case "reset": {
+      if (!p.mod) return E("Khusus moderator.");
+      Object.assign(s, { phase: "lobby", round: 0, active: false, roundStart: 0, pairs: [], plan: [], acts: {}, last: null });
+      s.reg.open = false;
+      for (const x of Object.values(s.players)) { x.money = s.startMoney; x.debt = 0; x.playing = false; }
+      say(s, "Permainan direset oleh moderator. Peserta tetap terdaftar.");
       break;
     }
     case "nextround": {
